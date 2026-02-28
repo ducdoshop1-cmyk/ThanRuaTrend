@@ -110,6 +110,15 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
 .tf-status{display:inline-flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:12px;padding:4px 8px;border-radius:6px;margin:2px}
 .tf-done{background:rgba(0,255,187,.1);color:var(--accent)}.tf-run{background:rgba(59,130,246,.1);color:var(--blue)}.tf-wait{background:var(--bg3);color:var(--text2)}
 .best-badge{background:linear-gradient(135deg,rgba(255,217,61,.2),rgba(0,255,187,.15));color:var(--yellow);padding:4px 10px;border-radius:6px;font-size:11px;font-weight:700}
+/* TF Checkbox Selector */
+.tf-selector{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tf-selector label{display:flex;align-items:center;gap:6px;padding:7px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2);transition:all .2s;user-select:none}
+.tf-selector label:hover{border-color:var(--accent);color:var(--text)}
+.tf-selector input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;cursor:pointer}
+.tf-selector label:has(input:checked){background:rgba(0,255,187,.08);border-color:var(--accent);color:var(--accent)}
+.tf-select-actions{display:flex;gap:6px;margin-left:4px}
+.tf-select-actions button{padding:4px 10px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:10px;cursor:pointer;transition:all .15s}
+.tf-select-actions button:hover{border-color:var(--accent);color:var(--accent)}
 @media(max-width:700px){.container{padding:12px}.header h1{font-size:17px}.controls{padding:16px;gap:12px}.guide-grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -198,7 +207,24 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
       <div class="control-group"><label>Length (min → max)</label><div class="dual-input"><input type="number" id="aLenMin" value="10" min="2"><input type="number" id="aLenMax" value="200" min="2"></div></div>
       <div class="control-group"><label>Multiplier (min → max)</label><div class="dual-input"><input type="number" id="aMultMin" value="0.5" step="0.1"><input type="number" id="aMultMax" value="3" step="0.1"></div></div>
       <div class="control-group"><label>Bước nhảy (Len / Mult)</label><div class="dual-input"><input type="number" id="aLenStep" value="1" min="1"><input type="number" id="aMultStep" value="0.1" step="0.05" min="0.05"></div></div>
-      <button class="btn-run" id="btnAutoScan" onclick="startAutoScan()">🚀 QUÉT TỰ ĐỘNG 5 KHUNG (15m → 4h)</button>
+      <div class="control-group" style="grid-column:1/-1">
+        <label>Chọn khung thời gian quét</label>
+        <div class="tf-selector" id="tfSelector">
+          <label><input type="checkbox" value="5m"> 5m</label>
+          <label><input type="checkbox" value="15m" checked> 15m</label>
+          <label><input type="checkbox" value="30m" checked> 30m</label>
+          <label><input type="checkbox" value="1h" checked> 1h</label>
+          <label><input type="checkbox" value="2h" checked> 2h</label>
+          <label><input type="checkbox" value="4h" checked> 4h</label>
+          <label><input type="checkbox" value="12h"> 12h</label>
+          <label><input type="checkbox" value="1d"> 1d</label>
+          <div class="tf-select-actions">
+            <button type="button" onclick="tfSelectAll()">Chọn hết</button>
+            <button type="button" onclick="tfDeselectAll()">Bỏ hết</button>
+          </div>
+        </div>
+      </div>
+      <button class="btn-run" id="btnAutoScan" onclick="startAutoScan()">🚀 QUÉT TỰ ĐỘNG ĐA KHUNG</button>
     </div>
     <div class="progress-wrap" id="autoProgressWrap">
       <div class="progress-info"><span id="autoProgressText">Sẵn sàng</span><span id="autoProgressPct">0%</span></div>
@@ -420,10 +446,23 @@ async function startOptimization(){
 }
 
 // ========== AUTO SCAN ==========
-const AUTO_TFS=['15m','30m','1h','2h','4h'];
-let autoResults={};
+const ALL_TFS=['5m','15m','30m','1h','2h','4h','12h','1d'];
+let autoResults={},activeTFs=[];
+
+function getSelectedTFs(){
+  return Array.from(document.querySelectorAll('#tfSelector input[type=checkbox]:checked')).map(cb=>cb.value);
+}
+function tfSelectAll(){document.querySelectorAll('#tfSelector input[type=checkbox]').forEach(cb=>cb.checked=true);updateAutoBtnLabel();}
+function tfDeselectAll(){document.querySelectorAll('#tfSelector input[type=checkbox]').forEach(cb=>cb.checked=false);updateAutoBtnLabel();}
+function updateAutoBtnLabel(){
+  const n=getSelectedTFs().length;
+  document.getElementById('btnAutoScan').textContent=n>0?`🚀 QUÉT TỰ ĐỘNG ${n} KHUNG`:'🚀 CHỌN KHUNG ĐỂ QUÉT';
+}
+document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('#tfSelector input[type=checkbox]').forEach(cb=>cb.addEventListener('change',updateAutoBtnLabel));updateAutoBtnLabel();});
 
 async function startAutoScan(){
+  activeTFs=getSelectedTFs();
+  if(!activeTFs.length){alog('⚠ Vui lòng chọn ít nhất 1 khung thời gian!','err');return;}
   const btn=document.getElementById('btnAutoScan');btn.disabled=true;btn.textContent='⏳ ĐANG QUÉT...';
   document.getElementById('autoProgressWrap').classList.add('active');
   document.getElementById('autoLogArea').innerHTML='';document.getElementById('autoResults').style.display='none';
@@ -438,10 +477,13 @@ async function startAutoScan(){
   const mMin=+document.getElementById('aMultMin').value,mMax=+document.getElementById('aMultMax').value;
   const lStep=+document.getElementById('aLenStep').value||1;
   const mStep=+document.getElementById('aMultStep').value||0.1;
+  const totalTFs=activeTFs.length;
+
+  alog(`🔧 Quét ${totalTFs} khung: ${activeTFs.join(', ')}`,'info');
 
   // Update TF status badges
   function updateTfBadges(currentIdx){
-    document.getElementById('autoTfStatus').innerHTML=AUTO_TFS.map((tf,i)=>{
+    document.getElementById('autoTfStatus').innerHTML=activeTFs.map((tf,i)=>{
       if(i<currentIdx)return`<span class="tf-status tf-done">✓ ${tf}</span>`;
       if(i===currentIdx)return`<span class="tf-status tf-run">⏳ ${tf}...</span>`;
       return`<span class="tf-status tf-wait">${tf}</span>`;
@@ -449,12 +491,12 @@ async function startAutoScan(){
   }
 
   const t0=performance.now();
-  for(let i=0;i<AUTO_TFS.length;i++){
-    const tf=AUTO_TFS[i];
+  for(let i=0;i<totalTFs;i++){
+    const tf=activeTFs[i];
     updateTfBadges(i);
-    setAutoProg((i/AUTO_TFS.length)*100,`Đang quét ${tf} (${i+1}/${AUTO_TFS.length})...`);
+    setAutoProg((i/totalTFs)*100,`Đang quét ${tf} (${i+1}/${totalTFs})...`);
     try{
-      const {results:res,candles:nc}=await runSingleOpt(exchange,sym,tf,target,lMin,lMax,lStep,mMin,mMax,mStep,fee,alog,p=>setAutoProg(((i+p)/AUTO_TFS.length)*100));
+      const {results:res,candles:nc}=await runSingleOpt(exchange,sym,tf,target,lMin,lMax,lStep,mMin,mMax,mStep,fee,alog,p=>setAutoProg(((i+p)/totalTFs)*100));
       // Find best by Sharpe (with trade count weighting)
       const valid=res.filter(r=>r.profit>0&&r.trades>=5);
       valid.sort((a,b)=>{const sa=a.sharpe*(a.trades>=10?1:.7);const sb=b.sharpe*(b.trades>=10?1:.7);return sb-sa;});
@@ -465,25 +507,25 @@ async function startAutoScan(){
       autoResults[tf]={best:{length:0,mult:0,profit:0,winrate:0,trades:0,pf:0,dd:0,sharpe:0,avgTrade:0},candles:0,totalCombos:0,profitable:0,error:e.message};
     }
   }
-  updateTfBadges(AUTO_TFS.length);
+  updateTfBadges(totalTFs);
   const elapsed=((performance.now()-t0)/1000).toFixed(1);
-  setAutoProg(100,`Hoàn tất tất cả 5 khung trong ${elapsed}s`);
+  setAutoProg(100,`Hoàn tất tất cả ${totalTFs} khung trong ${elapsed}s`);
   alog(`✓ Tổng thời gian: ${elapsed}s`,'ok');
   showAutoResults(sym,exchange);
-  btn.disabled=false;btn.textContent='🚀 QUÉT TỰ ĐỘNG 5 KHUNG (15m → 4h)';
+  btn.disabled=false;updateAutoBtnLabel();
 }
 
 function showAutoResults(sym,exchange){
   document.getElementById('autoResults').style.display='block';
   // Find best overall
   let bestTf='',bestSharpe=-Infinity;
-  for(const tf of AUTO_TFS){
+  for(const tf of activeTFs){
     const r=autoResults[tf];if(!r||r.error)continue;
     const s=r.best.sharpe*(r.best.trades>=10?1:r.best.trades>=5?.7:.3);
     if(s>bestSharpe){bestSharpe=s;bestTf=tf;}
   }
   // Summary table
-  document.getElementById('autoSummaryBody').innerHTML=AUTO_TFS.map(tf=>{
+  document.getElementById('autoSummaryBody').innerHTML=activeTFs.map(tf=>{
     const r=autoResults[tf];if(!r)return'';
     if(r.error)return`<tr><td>${tf}</td><td colspan="10" class="negative">Lỗi: ${r.error}</td></tr>`;
     const b=r.best,isBest=tf===bestTf;
