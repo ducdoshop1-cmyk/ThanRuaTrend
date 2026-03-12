@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ThanRua Server v3.0
+ThanRua Server v5.0
 Chay: python server.py
 Mo trinh duyet: http://localhost:8888
 """
@@ -9,10 +9,12 @@ import http.server
 import json
 import urllib.request
 import urllib.parse
+import urllib.error
 import os
 import time
 import sys
 import ssl
+import threading
 
 PORT = int(os.environ.get('PORT', 8888))
 
@@ -20,20 +22,75 @@ ctx = ssl.create_default_context()
 ctx.check_hostname = False
 ctx.verify_mode = ssl.CERT_NONE
 
-def fetch_json(url, retries=2):
+# Binance API mirrors - auto fallback if main domain is geo-blocked
+BINANCE_HOSTS = [
+    'https://data-api.binance.vision',
+    'https://api.binance.com',
+    'https://api1.binance.com',
+    'https://api2.binance.com',
+    'https://api3.binance.com',
+    'https://api4.binance.com',
+]
+_binance_ok_host = None
+_binance_lock = threading.Lock()
+
+# Rate limiting: max concurrent Binance kline fetches
+_kline_semaphore = threading.Semaphore(3)
+
+def fetch_json(url, retries=3):
     for attempt in range(retries + 1):
         try:
             req = urllib.request.Request(url, headers={
-                'User-Agent': 'Mozilla/5.0 ThanRua/3.0',
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
                 'Accept': 'application/json'
             })
             with urllib.request.urlopen(req, timeout=30, context=ctx) as resp:
                 return json.loads(resp.read().decode())
+        except urllib.error.HTTPError as e:
+            if e.code in (451, 403):
+                raise
+            if e.code == 429:
+                # Rate limited - wait and retry
+                wait = 2 ** attempt
+                sys.stdout.write(f"  [429] Rate limited, waiting {wait}s...\n")
+                sys.stdout.flush()
+                time.sleep(wait)
+                continue
+            if attempt < retries:
+                time.sleep(0.5 * (attempt + 1))
+                continue
+            raise
         except Exception as e:
             if attempt < retries:
-                time.sleep(0.5)
+                time.sleep(0.5 * (attempt + 1))
                 continue
-            raise e
+            raise
+
+def binance_fetch(path):
+    global _binance_ok_host
+    with _binance_lock:
+        ok_host = _binance_ok_host
+    if ok_host:
+        try:
+            return fetch_json(ok_host + path)
+        except Exception:
+            with _binance_lock:
+                _binance_ok_host = None
+    last_err = None
+    for host in BINANCE_HOSTS:
+        try:
+            data = fetch_json(host + path, retries=1)
+            with _binance_lock:
+                _binance_ok_host = host
+            sys.stdout.write(f"  [OK] Binance: {host}\n")
+            sys.stdout.flush()
+            return data
+        except Exception as e:
+            last_err = e
+            sys.stdout.write(f"  [SKIP] {host}: {e}\n")
+            sys.stdout.flush()
+            continue
+    raise Exception(f"Binance: all mirrors failed. Last: {last_err}")
 
 class Handler(http.server.SimpleHTTPRequestHandler):
 
@@ -41,15 +98,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.path.startswith('/api/'):
             try:
                 self.route_api()
+            except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                pass
             except Exception as e:
-                self.json_response(500, {'error': str(e)})
+                try:
+                    self.json_response(500, {'error': str(e)})
+                except Exception:
+                    pass
             return
         if self.path in ('/', ''):
             self.path = '/index.html'
         super().do_GET()
 
     def end_headers(self):
-        # No-cache for HTML/JS so browser always loads latest version
         if hasattr(self, 'path') and (self.path.endswith('.html') or self.path.endswith('.js') or self.path == '/'):
             self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
             self.send_header('Pragma', 'no-cache')
@@ -64,7 +125,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if p.path == '/api/binance/klines':
             self.binance_klines(g('symbol','BTCUSDT'), g('interval','15m'), int(g('limit','10000')))
         elif p.path == '/api/binance/ticker':
-            self.json_response(200, fetch_json('https://api.binance.com/api/v3/ticker/24hr'))
+            self.json_response(200, binance_fetch('/api/v3/ticker/24hr'))
         elif p.path == '/api/mexc/klines':
             self.mexc_futures_klines(g('symbol','BTC_USDT'), g('interval','Min15'), int(g('limit','10000')))
         elif p.path == '/api/mexc/ticker':
@@ -73,17 +134,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.json_response(404, {'error': 'Not found'})
 
     def binance_klines(self, symbol, interval, target):
-        all_c = []
-        end = int(time.time() * 1000)
-        for b in range((target // 1000) + 2):
-            url = f'https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit=1000&endTime={end}'
-            d = fetch_json(url)
-            if not d: break
-            all_c = d + all_c
-            end = d[0][0] - 1
-            if len(d) < 1000 or len(all_c) >= target: break
-            if b > 0 and b % 5 == 0: time.sleep(0.2)
-        self.json_response(200, all_c[-target:] if len(all_c) > target else all_c)
+        with _kline_semaphore:
+            all_c = []
+            end = int(time.time() * 1000)
+            for b in range((target // 1000) + 2):
+                d = binance_fetch(f'/api/v3/klines?symbol={symbol}&interval={interval}&limit=1000&endTime={end}')
+                if not d: break
+                all_c = d + all_c
+                end = d[0][0] - 1
+                if len(d) < 1000 or len(all_c) >= target: break
+                if b > 0 and b % 3 == 0: time.sleep(0.3)
+            self.json_response(200, all_c[-target:] if len(all_c) > target else all_c)
 
     def mexc_futures_klines(self, symbol, interval, target):
         sec_map = {
@@ -117,13 +178,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.json_response(200, all_c[-target:] if len(all_c) > target else all_c)
 
     def json_response(self, code, data):
-        body = json.dumps(data).encode()
-        self.send_response(code)
-        self.send_header('Content-Type', 'application/json')
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Content-Length', len(body))
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            body = json.dumps(data).encode()
+            self.send_response(code)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.send_header('Content-Length', len(body))
+            self.end_headers()
+            self.wfile.write(body)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            pass  # Browser closed — bình thường
 
     def log_message(self, fmt, *args):
         msg = str(args[0]) if args else ''
@@ -131,27 +195,44 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             sys.stdout.write(f"  [API] {msg}\n")
             sys.stdout.flush()
 
+class ThreadingHTTPServer(http.server.HTTPServer):
+    """Xử lý nhiều request đồng thời — không bị block khi fetch dữ liệu nến"""
+    def process_request(self, request, client_address):
+        t = threading.Thread(target=self._process_request_thread,
+                             args=(request, client_address))
+        t.daemon = True
+        t.start()
+
+    def _process_request_thread(self, request, client_address):
+        try:
+            self.finish_request(request, client_address)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            pass  # Browser closed connection — bình thường, bỏ qua
+        except Exception:
+            self.handle_error(request, client_address)
+        finally:
+            self.shutdown_request(request)
+
 def run():
     os.chdir(os.path.dirname(os.path.abspath(__file__)) or '.')
-    srv = http.server.HTTPServer(('0.0.0.0', PORT), Handler)
+    srv = ThreadingHTTPServer(('0.0.0.0', PORT), Handler)
     print("")
     print("=" * 50)
-    print("  ThanRua Server v3.0")
-    print(f"  Mo trinh duyet: http://localhost:{PORT}")
-    print("  Nhan Ctrl+C de tat")
+    print("  ThanRua Server v5.0")
+    print(f"  http://localhost:{PORT}")
+    print("  Ctrl+C to stop")
     print("")
-    print("  API Endpoints:")
-    print("  /api/binance/klines  - Binance Spot")
-    print("  /api/binance/ticker  - Binance danh sach")
-    print("  /api/mexc/klines     - MEXC Futures")
-    print("  /api/mexc/ticker     - MEXC Futures danh sach")
+    print("  Multi-threaded: xu ly nhieu coin dong thoi")
+    print("  Binance: auto-fallback across 6 mirrors")
+    print("  MEXC Futures: direct connection")
     print("=" * 50)
     print("")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
-        print("\nDa tat server.")
+        print("\nServer stopped.")
         srv.server_close()
 
 if __name__ == '__main__':
     run()
+

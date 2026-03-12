@@ -120,6 +120,28 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
 .tf-select-actions button{padding:4px 10px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:10px;cursor:pointer;transition:all .15s}
 .tf-select-actions button:hover{border-color:var(--accent);color:var(--accent)}
 @media(max-width:700px){.container{padding:12px}.header h1{font-size:17px}.controls{padding:16px;gap:12px}.guide-grid{grid-template-columns:1fr}}
+/* FULLSCAN */
+.fs-coin-list{display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow-y:auto;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:10px;margin-top:8px}
+.fs-coin-tag{padding:3px 9px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text2);cursor:pointer;transition:all .15s;user-select:none}
+.fs-coin-tag.selected{background:rgba(0,255,187,.12);border-color:var(--accent);color:var(--accent)}
+.fs-rank-table{width:100%;border-collapse:collapse}
+.fs-rank-table th{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--text2);padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);font-weight:600;background:var(--bg3);white-space:nowrap}
+.fs-rank-table td{font-family:'JetBrains Mono',monospace;font-size:12px;padding:8px 10px;border-bottom:1px solid rgba(30,45,69,.4);white-space:nowrap}
+.fs-rank-table tr:hover td{background:var(--bg3)}
+.fs-rank-table tr.fs-top td{background:rgba(0,255,187,.04)}
+.fs-status-badge{display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:700}
+.fs-done{background:rgba(0,255,187,.12);color:var(--accent)}
+.fs-running{background:rgba(59,130,246,.12);color:var(--blue)}
+.fs-err{background:rgba(255,71,87,.12);color:var(--red2)}
+.fs-wait{background:var(--bg3);color:var(--text2)}
+.fs-filter-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.fs-filter-row input{padding:6px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:12px;outline:none;width:140px}
+.fs-filter-row input:focus{border-color:var(--accent)}
+.fs-sort-btn{padding:5px 11px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;transition:all .15s}
+.fs-sort-btn.active{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.fs-counter{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2);padding:4px 0}
+.fs-stop-btn{padding:8px 20px;background:rgba(255,71,87,.15);border:1px solid rgba(255,71,87,.4);border-radius:10px;color:var(--red2);font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s}
+.fs-stop-btn:hover{background:rgba(255,71,87,.25)}
 </style>
 </head>
 <body>
@@ -136,6 +158,7 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
   <div class="tabs">
     <button class="tab-btn active" onclick="switchTab('manual')">🔧 Quét thủ công</button>
     <button class="tab-btn" onclick="switchTab('auto')">🚀 Quét tự động đa khung</button>
+    <button class="tab-btn" onclick="switchTab('fullscan')">🌐 Quét toàn bộ Binance Spot</button>
   </div>
 
   <!-- ============ TAB 1: MANUAL ============ -->
@@ -162,7 +185,6 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
       <div class="control-group"><label>Multiplier (min → max)</label><div class="dual-input"><input type="number" id="multMin" value="0.5" step="0.1"><input type="number" id="multMax" value="3" step="0.1"></div></div>
       <div class="control-group"><label>Bước nhảy</label><div class="dual-input"><input type="number" id="lenStep" value="1" min="1"><input type="number" id="multStep" value="0.1" step="0.05" min="0.05"></div></div>
       <div class="control-group"><label>Số nến tối đa</label><select id="candleCount"><option value="3000">3,000</option><option value="5000">5,000</option><option value="10000" selected>10,000</option><option value="20000">20,000</option><option value="30000">30,000</option><option value="50000">50,000</option></select></div>
-      <div class="control-group"><label>Phí giao dịch (%/lệnh)</label><select id="feeRate"><option value="0" selected>0%</option><option value="0.04">0.04%</option><option value="0.1">0.1%</option><option value="0.2">0.2%</option><option value="0.5">0.5%</option></select></div>
       <button class="btn-run" id="btnRun" onclick="startOptimization()">🚀 BẮT ĐẦU TỐI ƯU HÓA</button>
     </div>
     <div class="progress-wrap" id="progressWrap">
@@ -203,7 +225,6 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
         </div>
       </div>
       <div class="control-group"><label>Số nến / khung</label><select id="aCandles"><option value="5000">5,000</option><option value="10000" selected>10,000</option><option value="20000">20,000</option></select></div>
-      <div class="control-group"><label>Phí (%/lệnh)</label><select id="aFee"><option value="0" selected>0%</option><option value="0.04">0.04%</option><option value="0.1">0.1%</option></select></div>
       <div class="control-group"><label>Length (min → max)</label><div class="dual-input"><input type="number" id="aLenMin" value="10" min="2"><input type="number" id="aLenMax" value="200" min="2"></div></div>
       <div class="control-group"><label>Multiplier (min → max)</label><div class="dual-input"><input type="number" id="aMultMin" value="0.5" step="0.1"><input type="number" id="aMultMax" value="3" step="0.1"></div></div>
       <div class="control-group"><label>Bước nhảy (Len / Mult)</label><div class="dual-input"><input type="number" id="aLenStep" value="1" min="1"><input type="number" id="aMultStep" value="0.1" step="0.05" min="0.05"></div></div>
@@ -244,11 +265,189 @@ body::before{content:'';position:fixed;inset:0;background-image:url("data:image/
       </div>
     </div>
   </div>
-</div>
-<div class="tooltip" id="tooltip"></div>
+
+  <!-- ============ TAB 3: FULL SCAN BINANCE SPOT ============ -->
+  <div class="tab-content" id="tab-fullscan">
+  <div class="controls" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+    <div class="control-group"><label>Khung thời gian</label>
+      <select id="fsTf"><option value="1m">1 phút</option><option value="3m">3 phút</option><option value="5m">5 phút</option><option value="15m" selected>15 phút</option><option value="30m">30 phút</option><option value="1h">1 giờ</option><option value="2h">2 giờ</option><option value="4h">4 giờ</option><option value="6h">6 giờ</option><option value="8h">8 giờ</option><option value="12h">12 giờ</option><option value="1d">1 ngày</option><option value="1w">1 tuần</option></select>
+    </div>
+    <div class="control-group"><label>Số nến / coin</label>
+      <select id="fsCandles"><option value="3000">3,000</option><option value="5000">5,000</option><option value="10000" selected>10,000</option></select>
+    </div>
+    <div class="control-group"><label>Length (min → max)</label>
+      <div class="dual-input"><input type="number" id="fsLenMin" value="10" min="2"><input type="number" id="fsLenMax" value="200" min="2"></div>
+    </div>
+    <div class="control-group"><label>Multiplier (min → max)</label>
+      <div class="dual-input"><input type="number" id="fsMultMin" value="0.5" step="0.1"><input type="number" id="fsMultMax" value="3" step="0.1"></div>
+    </div>
+    <div class="control-group"><label>Bước nhảy (Len / Mult)</label>
+      <div class="dual-input"><input type="number" id="fsLenStep" value="1" min="1"><input type="number" id="fsMultStep" value="0.1" step="0.05" min="0.05"></div>
+    </div>
+    <div class="control-group" style="grid-column:1/-1"><label>Chọn coin quét</label>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <button id="fsModeManualBtn" onclick="setFsMode('manual')" style="padding:8px 18px;border-radius:8px;border:1px solid var(--accent);background:rgba(0,255,187,.12);color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:12px;cursor:pointer;font-weight:700">📋 Nhập mã coin</button>
+        <button id="fsModeAllBtn" onclick="setFsMode('all')" style="padding:8px 18px;border-radius:8px;border:1px solid var(--border);background:var(--bg3);color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:12px;cursor:pointer;font-weight:700">🌐 Tất cả Binance (theo vốn hóa)</button>
+      </div>
+      <div id="fsModeManualArea">
+        <textarea id="fsManualCoins" rows="3" placeholder="Dán mã coin vào đây, phân cách bằng dấu phẩy hoặc xuống dòng. VD: BTCUSDT, ETHUSDT, SOLUSDT" style="width:100%;padding:10px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:13px;outline:none;resize:vertical" oninput="onManualCoinsChange()"></textarea>
+        <div id="fsManualCount" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text2);margin-top:4px"></div>
+      </div>
+      <div id="fsModeAllArea" style="display:none">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2)">Quét <strong style="color:var(--accent)" id="fsAllCoinCount">—</strong> coin USDT trên Binance, sắp xếp theo vốn hóa (volume 24h), loại bỏ stablecoin & leveraged token.</div>
+      </div>
+    </div>
+    <div class="control-group" style="grid-column:1/-1;display:flex;gap:10px;align-items:flex-end">
+      <button class="btn-run" id="btnFsScan" onclick="startFullScan()" style="flex:1">🌐 QUÉT TOÀN BỘ BINANCE SPOT</button>
+      <button class="fs-stop-btn" id="btnFsStop" onclick="stopFullScan()" style="display:none">⏹ DỪNG</button>
+    </div>
+  </div>
+
+  <!-- COIN LIST PREVIEW -->
+  <div id="fsCoinPreview" style="display:none;background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:16px 20px;margin-bottom:20px">
+    <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2);margin-bottom:8px">
+      📋 Danh sách coin sẽ quét: <span id="fsCoinCount" style="color:var(--accent)">0</span> coin
+      <button onclick="toggleCoinList()" style="margin-left:10px;padding:2px 8px;background:var(--bg3);border:1px solid var(--border);border-radius:5px;color:var(--text2);font-size:10px;cursor:pointer" id="btnToggleCoinList">▼ Hiển thị</button>
+    </div>
+    <div id="fsCoinListWrap" style="display:none">
+      <div class="fs-coin-list" id="fsCoinList"></div>
+    </div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="progress-wrap" id="fsProgressWrap">
+    <div class="progress-info"><span id="fsProgressText">Sẵn sàng</span><span id="fsProgressPct">0%</span></div>
+    <div class="progress-bar"><div class="progress-fill" id="fsProgressFill"></div></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+      <span class="fs-counter" id="fsCounterText"></span>
+      <span id="fsBgNotice" style="display:none;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--accent);padding:3px 10px;background:rgba(0,255,187,.08);border:1px solid rgba(0,255,187,.2);border-radius:6px">🔄 Đang chạy nền — bạn có thể dùng app khác</span>
+    </div>
+    <div class="log-area" id="fsLogArea"></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="fsResults" style="display:none;margin-top:4px">
+    <!-- Summary stats -->
+    <div class="stats-row active" id="fsStatsRow" style="margin-bottom:20px">
+      <div class="stat-card green"><div class="stat-label">Coin có lời</div><div class="stat-value" id="fsStatProfitable">—</div><div class="stat-sub" id="fsStatProfitableSub">—</div></div>
+      <div class="stat-card yellow"><div class="stat-label">Sharpe cao nhất</div><div class="stat-value" id="fsStatBestSharpe">—</div><div class="stat-sub" id="fsStatBestSharpeSub">—</div></div>
+      <div class="stat-card blue"><div class="stat-label">Lợi nhuận cao nhất</div><div class="stat-value" id="fsStatBestProfit">—</div><div class="stat-sub" id="fsStatBestProfitSub">—</div></div>
+      <div class="stat-card purple"><div class="stat-label">Win Rate cao nhất</div><div class="stat-value" id="fsStatBestWR">—</div><div class="stat-sub" id="fsStatBestWRSub">—</div></div>
+      <div class="stat-card red"><div class="stat-label">Tổng coin quét</div><div class="stat-value" id="fsStatTotal">—</div><div class="stat-sub" id="fsStatErr">—</div></div>
+    </div>
+
+    <!-- Ranking table -->
+    <div class="panel">
+      <div class="panel-header" style="gap:12px;flex-wrap:wrap">
+        📊 Bảng xếp hạng coin — Tham số ZLT tốt nhất
+        <div class="fs-filter-row" style="margin-bottom:0">
+          <span style="font-size:11px;color:var(--text2)">Sắp xếp:</span>
+          <button class="fs-sort-btn active" onclick="fsSortBy('mcap',this)">📊 Vốn hóa</button>
+          <button class="fs-sort-btn" onclick="fsSortBy('sharpe',this)">⭐ Sharpe</button>
+          <button class="fs-sort-btn" onclick="fsSortBy('profit',this)">LN%</button>
+          <button class="fs-sort-btn" onclick="fsSortBy('winrate',this)">Thắng</button>
+          <button class="fs-sort-btn" onclick="fsSortBy('pf',this)">PF</button>
+          <button class="fs-sort-btn" onclick="fsSortBy('dd',this)">Ít DD</button>
+          <input type="text" id="fsSearch" placeholder="🔍 Tìm coin..." oninput="fsRenderTable()" style="margin-left:6px">
+          <button onclick="fsCopyCSV()" style="padding:5px 11px;background:var(--bg3);border:1px solid var(--border);border-radius:7px;color:var(--accent);font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer">📥 CSV</button>
+        </div>
+      </div>
+      <div class="panel-body" style="overflow-x:auto;padding:0">
+        <table class="fs-rank-table">
+          <thead>
+            <tr>
+              <th>#</th><th>Coin</th><th>Length</th><th>Mult</th>
+              <th>LN%</th><th>Thắng%</th><th>Lệnh</th><th>PF</th><th>DD%</th><th>TB%</th><th>Sharpe</th><th>Nến</th>
+            </tr>
+          </thead>
+          <tbody id="fsRankBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  </div><!-- end tab-fullscan -->
+</div><!-- end container -->
 <div class="server-status" id="serverStatus"></div>
 
 <script>
+// ========== WEB WORKER ENGINE (runs in background thread, never throttled) ==========
+const WORKER_CODE = `
+// ---- INDICATORS ----
+function ema(s,l){const n=s.length,k=2/(l+1),r=new Float64Array(n);if(n<l){r[0]=s[0];for(let i=1;i<n;i++)r[i]=s[i]*k+r[i-1]*(1-k);return r;}let sm=0;for(let i=0;i<l;i++){sm+=s[i];r[i]=s[i];}r[l-1]=sm/l;for(let i=l;i<n;i++)r[i]=s[i]*k+r[i-1]*(1-k);return r;}
+function atr(H,L,C,l){const n=H.length,tr=new Float64Array(n);tr[0]=H[0]-L[0];for(let i=1;i<n;i++)tr[i]=Math.max(H[i]-L[i],Math.abs(H[i]-C[i-1]),Math.abs(L[i]-C[i-1]));const a=new Float64Array(n);let s=0;for(let i=0;i<Math.min(l,n);i++)s+=tr[i];if(l<=n)a[l-1]=s/l;for(let i=l;i<n;i++)a[i]=(a[i-1]*(l-1)+tr[i])/l;return a;}
+function hiN(a,p){const n=a.length,r=new Float64Array(n);for(let i=0;i<n;i++){let m=-Infinity;const st=Math.max(0,i-p+1);for(let j=st;j<=i;j++)if(a[j]>m)m=a[j];r[i]=m;}return r;}
+// ---- BACKTEST ----
+function bt(kl,len,mul,fee){
+  const n=kl.length;if(n<len*4)return null;
+  const C=new Float64Array(n),H=new Float64Array(n),L=new Float64Array(n);
+  for(let i=0;i<n;i++){C[i]=kl[i].close;H[i]=kl[i].high;L[i]=kl[i].low;}
+  const lag=Math.floor((len-1)/2),zs=new Float64Array(n);
+  for(let i=0;i<n;i++){const li=i-lag;zs[i]=C[i]+(li>=0?C[i]-C[li]:0);}
+  const zl=ema(zs,len),at=atr(H,L,C,len),vr=hiN(at,len*3),vo=new Float64Array(n);
+  for(let i=0;i<n;i++)vo[i]=vr[i]*mul;
+  const tr=new Int8Array(n);
+  for(let i=1;i<n;i++){tr[i]=tr[i-1];if(C[i]>zl[i]+vo[i]&&C[i-1]<=zl[i-1]+vo[i-1])tr[i]=1;if(C[i]<zl[i]-vo[i]&&C[i-1]>=zl[i-1]-vo[i-1])tr[i]=-1;}
+  const trades=[];let pos=0,ent=0,eq=1000,pk=1000,mdd=0;const start=len*4;
+  for(let i=start;i<n;i++){
+    const goL=tr[i]===1&&tr[i-1]===-1,goS=tr[i]===-1&&tr[i-1]===1;
+    if(goL){if(pos===-1){const raw=(ent-C[i])/ent,net=raw-fee*2;eq*=(1+net);trades.push({pnl:net*100});}pos=1;ent=C[i];}
+    if(goS){if(pos===1){const raw=(C[i]-ent)/ent,net=raw-fee*2;eq*=(1+net);trades.push({pnl:net*100});}pos=-1;ent=C[i];}
+    let fe=eq;if(pos===1)fe=eq*(C[i]/ent);else if(pos===-1)fe=eq*(2-C[i]/ent);
+    if(fe>pk)pk=fe;const dd=(pk-fe)/pk*100;if(dd>mdd)mdd=dd;
+  }
+  if(pos===1){const r=(C[n-1]-ent)/ent;eq*=(1+(r-fee*2));trades.push({pnl:(r-fee*2)*100});}
+  else if(pos===-1){const r=(ent-C[n-1])/ent;eq*=(1+(r-fee*2));trades.push({pnl:(r-fee*2)*100});}
+  if(eq>pk)pk=eq;const df=(pk-eq)/pk*100;if(df>mdd)mdd=df;
+  const w=trades.filter(t=>t.pnl>0).length,gp=trades.filter(t=>t.pnl>0).reduce((s,t)=>s+t.pnl,0),gl=Math.abs(trades.filter(t=>t.pnl<=0).reduce((s,t)=>s+t.pnl,0));
+  const pf=gl>0?gp/gl:gp>0?999:0,np=(eq-1000)/1000*100,avgT=trades.length>0?np/trades.length:0,sharpe=mdd>0?np/mdd:(np>0?999:0);
+  return{length:len,mult:mul,profit:np,winrate:trades.length>0?w/trades.length*100:0,trades:trades.length,pf,dd:mdd,avgTrade:avgT,equity:eq,sharpe};
+}
+// ---- MAIN WORKER MESSAGE HANDLER ----
+self.onmessage = function(e){
+  const {id, kl, lMin, lMax, lStep, mMin, mMax, mStep, fee} = e.data;
+  const ls=[];for(let l=lMin;l<=lMax;l+=lStep)ls.push(l);
+  const ms=[];for(let m=mMin;m<=mMax;m=+(m+mStep).toFixed(2))ms.push(m);
+  const tot=ls.length*ms.length;
+  const res=[];
+  let done=0;
+  for(const l of ls){
+    for(const m of ms){
+      const r=bt(kl,l,m,fee);
+      if(r)res.push(r);
+      done++;
+      // Send progress every 200 combos (no setTimeout needed in worker)
+      if(done%200===0){
+        self.postMessage({type:'progress', id, done, tot});
+      }
+    }
+  }
+  self.postMessage({type:'done', id, results:res, lengths:ls, mults:ms});
+};
+`;
+const _workerBlob = new Blob([WORKER_CODE], {type:'application/javascript'});
+const _workerURL = URL.createObjectURL(_workerBlob);
+let _workerIdCounter = 0;
+
+// Run optimization entirely in background Worker thread
+function runOptInWorker(kl, lMin, lMax, lStep, mMin, mMax, mStep, fee, onProgress) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(_workerURL);
+    const id = ++_workerIdCounter;
+    worker.onmessage = (e) => {
+      const msg = e.data;
+      if (msg.id !== id) return;
+      if (msg.type === 'progress') {
+        if (onProgress) onProgress(msg.done / msg.tot);
+      } else if (msg.type === 'done') {
+        worker.terminate();
+        resolve({ results: msg.results, lengths: msg.lengths, mults: msg.mults });
+      }
+    };
+    worker.onerror = (err) => { worker.terminate(); reject(new Error(err.message)); };
+    worker.postMessage({ id, kl, lMin, lMax, lStep, mMin, mMax, mStep, fee });
+  });
+}
+
 // ========== GLOBALS ==========
 let allResults=[],lengths=[],mults=[],mexcFutSymbols=[],binanceSymbols=[],selectedSymbol='BTC_USDT',searchTimeout=null;
 let klineInfo={count:0,from:'',to:''};
@@ -257,9 +456,11 @@ let currentExchange='mexc_futures';
 
 // ========== TABS ==========
 function switchTab(t){
-  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',b.textContent.includes(t==='manual'?'thủ công':'tự động')));
+  const labels={manual:'thủ công',auto:'tự động',fullscan:'toàn bộ'};
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.textContent.includes(labels[t]||t)));
   document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
   document.getElementById('tab-'+t).classList.add('active');
+  if(t==='fullscan'&&binanceSymbols.length){updateFsAllCount();loadFsCoinList();}
 }
 
 // ========== SERVER CHECK ==========
@@ -341,57 +542,48 @@ async function fetchKlines(exchange,sym,tf,target,logFn){
     url=`/api/binance/klines?symbol=${sym}&interval=${doAgg?baseTf:tf}&limit=${need}`;label='Binance';
   }
   logFn(`Đang tải ${target.toLocaleString()} nến ${sym} ${tf} từ ${label}...`,'info');
-  const r=await fetch(url);if(!r.ok)throw new Error(`HTTP ${r.status}`);
-  const d=await r.json();if(d.error)throw new Error(d.error);
-  let a=d.map(x=>({time:+x[0],open:+x[1],high:+x[2],low:+x[3],close:+x[4],volume:+x[5]}));
-  if(doAgg&&am>0){a=aggregateCandles(a,am);}
-  const from=a.length?new Date(a[0].time).toLocaleDateString('vi-VN'):'?';
-  const to=a.length?new Date(a[a.length-1].time).toLocaleDateString('vi-VN'):'?';
-  logFn(`✓ ${a.length.toLocaleString()} nến (${from} → ${to})`,'ok');
-  return a;
+  // Retry up to 4 times with exponential backoff for server errors
+  let lastErr;
+  for(let attempt=0;attempt<4;attempt++){
+    if(attempt>0){
+      const wait=attempt*1500;
+      logFn(`  ↻ Thử lại ${sym} (lần ${attempt+1}/4) sau ${wait/1000}s...`,'warn');
+      await new Promise(r=>setTimeout(r,wait));
+    }
+    try{
+      const r=await fetch(url,{signal:AbortSignal.timeout(45000)});
+      if(!r.ok){
+        lastErr=new Error(`HTTP ${r.status}`);
+        if(r.status===500||r.status===503||r.status===429) continue; // retry
+        throw lastErr;
+      }
+      const d=await r.json();if(d.error)throw new Error(d.error);
+      let a=d.map(x=>({time:+x[0],open:+x[1],high:+x[2],low:+x[3],close:+x[4],volume:+x[5]}));
+      if(doAgg&&am>0){a=aggregateCandles(a,am);}
+      const from=a.length?new Date(a[0].time).toLocaleDateString('vi-VN'):'?';
+      const to=a.length?new Date(a[a.length-1].time).toLocaleDateString('vi-VN'):'?';
+      logFn(`✓ ${a.length.toLocaleString()} nến (${from} → ${to})`,'ok');
+      return a;
+    }catch(err){
+      if(err.name==='TimeoutError'||err.message.includes('500')||err.message.includes('503')){
+        lastErr=err; continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr||new Error('Fetch thất bại sau 4 lần thử');
 }
 function aggregateCandles(c,min){const r=[],ms=min*60*1000;let i=0;while(i<c.length){const b=Math.floor(c[i].time/ms)*ms;let o=c[i].open,h=c[i].high,l=c[i].low,cl=c[i].close,v=c[i].volume;i++;while(i<c.length&&Math.floor(c[i].time/ms)*ms===b){h=Math.max(h,c[i].high);l=Math.min(l,c[i].low);cl=c[i].close;v+=c[i].volume;i++;}r.push({time:b,open:o,high:h,low:l,close:cl,volume:v});}return r;}
 
-// ========== INDICATORS ==========
-function ema(s,l){const n=s.length,k=2/(l+1),r=new Float64Array(n);if(n<l){r[0]=s[0];for(let i=1;i<n;i++)r[i]=s[i]*k+r[i-1]*(1-k);return r;}let sm=0;for(let i=0;i<l;i++){sm+=s[i];r[i]=s[i];}r[l-1]=sm/l;for(let i=l;i<n;i++)r[i]=s[i]*k+r[i-1]*(1-k);return r;}
-function atr(H,L,C,l){const n=H.length,tr=new Float64Array(n);tr[0]=H[0]-L[0];for(let i=1;i<n;i++)tr[i]=Math.max(H[i]-L[i],Math.abs(H[i]-C[i-1]),Math.abs(L[i]-C[i-1]));const a=new Float64Array(n);let s=0;for(let i=0;i<Math.min(l,n);i++)s+=tr[i];if(l<=n)a[l-1]=s/l;for(let i=l;i<n;i++)a[i]=(a[i-1]*(l-1)+tr[i])/l;return a;}
-function hiN(a,p){const n=a.length,r=new Float64Array(n);for(let i=0;i<n;i++){let m=-Infinity;const st=Math.max(0,i-p+1);for(let j=st;j<=i;j++)if(a[j]>m)m=a[j];r[i]=m;}return r;}
-
-// ========== BACKTEST ==========
-function bt(kl,len,mul,fee){
-  const n=kl.length;if(n<len*4)return null;
-  const C=new Float64Array(n),H=new Float64Array(n),L=new Float64Array(n);
-  for(let i=0;i<n;i++){C[i]=kl[i].close;H[i]=kl[i].high;L[i]=kl[i].low;}
-  const lag=Math.floor((len-1)/2),zs=new Float64Array(n);
-  for(let i=0;i<n;i++){const li=i-lag;zs[i]=C[i]+(li>=0?C[i]-C[li]:0);}
-  const zl=ema(zs,len),at=atr(H,L,C,len),vr=hiN(at,len*3),vo=new Float64Array(n);
-  for(let i=0;i<n;i++)vo[i]=vr[i]*mul;
-  const tr=new Int8Array(n);
-  for(let i=1;i<n;i++){tr[i]=tr[i-1];if(C[i]>zl[i]+vo[i]&&C[i-1]<=zl[i-1]+vo[i-1])tr[i]=1;if(C[i]<zl[i]-vo[i]&&C[i-1]>=zl[i-1]-vo[i-1])tr[i]=-1;}
-  const trades=[];let pos=0,ent=0,eq=1000,pk=1000,mdd=0;const start=len*4;
-  for(let i=start;i<n;i++){
-    const goL=tr[i]===1&&tr[i-1]===-1,goS=tr[i]===-1&&tr[i-1]===1;
-    if(goL){if(pos===-1){const raw=(ent-C[i])/ent,net=raw-fee*2;eq*=(1+net);trades.push({pnl:net*100});}pos=1;ent=C[i];}
-    if(goS){if(pos===1){const raw=(C[i]-ent)/ent,net=raw-fee*2;eq*=(1+net);trades.push({pnl:net*100});}pos=-1;ent=C[i];}
-    let fe=eq;if(pos===1)fe=eq*(C[i]/ent);else if(pos===-1)fe=eq*(2-C[i]/ent);
-    if(fe>pk)pk=fe;const dd=(pk-fe)/pk*100;if(dd>mdd)mdd=dd;
-  }
-  if(pos===1){const r=(C[n-1]-ent)/ent;eq*=(1+(r-fee*2));trades.push({pnl:(r-fee*2)*100});}
-  else if(pos===-1){const r=(ent-C[n-1])/ent;eq*=(1+(r-fee*2));trades.push({pnl:(r-fee*2)*100});}
-  if(eq>pk)pk=eq;const df=(pk-eq)/pk*100;if(df>mdd)mdd=df;
-  const w=trades.filter(t=>t.pnl>0).length,gp=trades.filter(t=>t.pnl>0).reduce((s,t)=>s+t.pnl,0),gl=Math.abs(trades.filter(t=>t.pnl<=0).reduce((s,t)=>s+t.pnl,0));
-  const pf=gl>0?gp/gl:gp>0?999:0,np=(eq-1000)/1000*100,avgT=trades.length>0?np/trades.length:0,sharpe=mdd>0?np/mdd:(np>0?999:0);
-  return{length:len,mult:mul,profit:np,winrate:trades.length>0?w/trades.length*100:0,trades:trades.length,pf,dd:mdd,avgTrade:avgT,equity:eq,sharpe};
-}
-
-// ========== RUN OPTIMIZATION for a single TF ==========
+// ========== STABILITY ==========
 async function runSingleOpt(exchange,sym,tf,target,lMin,lMax,lStep,mMin,mMax,mStep,fee,logFn,progFn){
   const kl=await fetchKlines(exchange,sym,tf,target,logFn);
   if(kl.length<200)throw new Error('Không đủ dữ liệu');
-  const ls=[];for(let l=lMin;l<=lMax;l+=lStep)ls.push(l);
-  const ms=[];for(let m=mMin;m<=mMax;m=+(m+mStep).toFixed(2))ms.push(m);
-  const tot=ls.length*ms.length,res=[];let done=0;
-  for(const l of ls){for(const m of ms){const r=bt(kl,l,m,fee);if(r)res.push(r);done++;if(done%50===0){if(progFn)progFn(done/tot);await new Promise(r=>setTimeout(r,0));}}}
+  // Offload all backtest computation to Web Worker (runs even when tab is hidden)
+  const {results:res,lengths:ls,mults:ms} = await runOptInWorker(
+    kl, lMin, lMax, lStep, mMin, mMax, mStep, fee,
+    (p)=>{ if(progFn) progFn(p); }
+  );
   return{results:res,candles:kl.length,lengths:ls,mults:ms};
 }
 
@@ -411,7 +603,7 @@ async function startOptimization(){
   const tf=document.getElementById('timeframe').value,exchange=document.getElementById('exchangeSelect').value;
   const lMin=+document.getElementById('lenMin').value,lMax=+document.getElementById('lenMax').value,lStep=+document.getElementById('lenStep').value;
   const mMin=+document.getElementById('multMin').value,mMax=+document.getElementById('multMax').value,mStep=+document.getElementById('multStep').value;
-  const target=+document.getElementById('candleCount').value,fee=parseFloat(document.getElementById('feeRate').value)/100;
+  const target=+document.getElementById('candleCount').value,fee=0;
   try{
     setProg(1,'Đang tải dữ liệu...');
     const t0=performance.now();
@@ -433,7 +625,7 @@ async function startOptimization(){
     document.getElementById('diCandles').textContent=nc.toLocaleString();
     document.getElementById('diExchange').textContent=exchange==='mexc_futures'?'MEXC Futures':'Binance Spot';
     document.getElementById('diRange').textContent=tf;document.getElementById('diCombos').textContent=(ls.length*ms.length).toLocaleString();
-    document.getElementById('diTime').textContent=el+'s';document.getElementById('diFee').textContent=`Phí ${(fee*100).toFixed(2)}%`;
+    document.getElementById('diTime').textContent=el+'s';
     document.getElementById('statsRow').classList.add('active');
     document.getElementById('statProfit').textContent=best.profit.toFixed(2)+'%';document.getElementById('statParams').textContent=`L=${best.length}, M=${best.mult}`;
     document.getElementById('statRecommend').textContent=`L=${rec.length}, M=${rec.mult}`;document.getElementById('statRecommendSub').textContent=`LN ${rec.profit.toFixed(1)}% | DD ${rec.dd.toFixed(1)}% | Sharpe ${rec.sharpe.toFixed(1)}`;
@@ -463,7 +655,7 @@ document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('#tf
 async function startAutoScan(){
   activeTFs=getSelectedTFs();
   if(!activeTFs.length){alog('⚠ Vui lòng chọn ít nhất 1 khung thời gian!','err');return;}
-  const btn=document.getElementById('btnAutoScan');btn.disabled=true;btn.textContent='⏳ ĐANG QUÉT...';
+  const btn=document.getElementById('btnAutoScan');btn.disabled=true;btn.textContent='⏳ ĐANG QUÉT... (chạy nền ✓)';
   document.getElementById('autoProgressWrap').classList.add('active');
   document.getElementById('autoLogArea').innerHTML='';document.getElementById('autoResults').style.display='none';
   autoResults={};
@@ -472,7 +664,7 @@ async function startAutoScan(){
   if(exchange==='mexc_futures'&&!sym.includes('_USDT'))sym=sym.replace('USDT','')+'_USDT';
   if(exchange==='binance_spot'&&!sym.endsWith('USDT'))sym=sym.replace('_','')+'USDT';
   document.getElementById('aSymbol').value=sym;
-  const target=+document.getElementById('aCandles').value,fee=parseFloat(document.getElementById('aFee').value)/100;
+  const target=+document.getElementById('aCandles').value,fee=0;
   const lMin=+document.getElementById('aLenMin').value,lMax=+document.getElementById('aLenMax').value;
   const mMin=+document.getElementById('aMultMin').value,mMax=+document.getElementById('aMultMax').value;
   const lStep=+document.getElementById('aLenStep').value||1;
@@ -498,8 +690,9 @@ async function startAutoScan(){
     try{
       const {results:res,candles:nc}=await runSingleOpt(exchange,sym,tf,target,lMin,lMax,lStep,mMin,mMax,mStep,fee,alog,p=>setAutoProg(((i+p)/totalTFs)*100));
       // Find best by Sharpe (with trade count weighting)
+      // Sort by highest profit (not Sharpe) per user request
       const valid=res.filter(r=>r.profit>0&&r.trades>=5);
-      valid.sort((a,b)=>{const sa=a.sharpe*(a.trades>=10?1:.7);const sb=b.sharpe*(b.trades>=10?1:.7);return sb-sa;});
+      valid.sort((a,b)=>b.profit-a.profit);
       autoResults[tf]={best:valid[0]||res.sort((a,b)=>b.profit-a.profit)[0],candles:nc,totalCombos:res.length,profitable:res.filter(r=>r.profit>0).length};
       alog(`✓ ${tf}: Best L=${autoResults[tf].best.length} M=${autoResults[tf].best.mult} → ${autoResults[tf].best.profit.toFixed(1)}%`,'ok');
     }catch(e){
@@ -518,11 +711,12 @@ async function startAutoScan(){
 function showAutoResults(sym,exchange){
   document.getElementById('autoResults').style.display='block';
   // Find best overall
-  let bestTf='',bestSharpe=-Infinity;
+  // Find best overall by highest profit
+  let bestTf='',bestProfit=-Infinity;
   for(const tf of activeTFs){
     const r=autoResults[tf];if(!r||r.error)continue;
-    const s=r.best.sharpe*(r.best.trades>=10?1:r.best.trades>=5?.7:.3);
-    if(s>bestSharpe){bestSharpe=s;bestTf=tf;}
+    const p=r.best.profit;
+    if(p>bestProfit){bestProfit=p;bestTf=tf;}
   }
   // Summary table
   document.getElementById('autoSummaryBody').innerHTML=activeTFs.map(tf=>{
@@ -545,12 +739,12 @@ function showAutoResults(sym,exchange){
     document.getElementById('autoRecommendation').innerHTML=`
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px">
         <div class="stat-card yellow"><div class="stat-label">Khung tối ưu</div><div class="stat-value">${bestTf}</div><div class="stat-sub">${sym} — ${exchange==='mexc_futures'?'MEXC Futures':'Binance Spot'}</div></div>
-        <div class="stat-card green"><div class="stat-label">Tham số đề xuất</div><div class="stat-value">L=${b.length}, M=${b.mult}</div><div class="stat-sub">Lợi nhuận ${b.profit.toFixed(2)}%</div></div>
+        <div class="stat-card green"><div class="stat-label">Tham số lợi nhuận cao nhất</div><div class="stat-value">L=${b.length}, M=${b.mult}</div><div class="stat-sub">Lợi nhuận ${b.profit.toFixed(2)}%</div></div>
         <div class="stat-card blue"><div class="stat-label">Tỷ lệ thắng</div><div class="stat-value">${b.winrate.toFixed(1)}%</div><div class="stat-sub">${b.trades} lệnh</div></div>
         <div class="stat-card purple"><div class="stat-label">Sharpe / PF</div><div class="stat-value">${b.sharpe>50?'∞':b.sharpe.toFixed(2)}</div><div class="stat-sub">PF: ${b.pf>50?'∞':b.pf.toFixed(2)}</div></div>
         <div class="stat-card red"><div class="stat-label">Sụt giảm vốn</div><div class="stat-value">${b.dd.toFixed(2)}%</div><div class="stat-sub">Max drawdown</div></div>
       </div>
-      <p style="margin-top:16px;color:var(--text2);font-size:13px">💡 Trên ${autoResults[bestTf].candles.toLocaleString()} nến, khung <strong style="color:var(--yellow)">${bestTf}</strong> cho Sharpe-like cao nhất với đủ số lệnh tin cậy. Dùng <strong style="color:var(--accent)">Length=${b.length}, Multiplier=${b.mult}</strong> trên TradingView.</p>`;
+      <p style="margin-top:16px;color:var(--text2);font-size:13px">💡 Trên ${autoResults[bestTf].candles.toLocaleString()} nến, khung <strong style="color:var(--yellow)">${bestTf}</strong> cho <strong style="color:var(--accent)">lợi nhuận cao nhất</strong>. Dùng <strong style="color:var(--accent)">Length=${b.length}, Multiplier=${b.mult}</strong> trên TradingView.</p>`;
   }else{
     document.getElementById('autoRecommendation').innerHTML='<p class="negative">Không tìm được tham số phù hợp — thử coin khác hoặc tăng số nến.</p>';
   }
@@ -569,6 +763,311 @@ function renderTT(sb){const s=[...allResults];switch(sb){case'profit':s.sort((a,
 
 // ========== CSV EXPORT ==========
 function exportCSV(){if(!allResults.length)return;const s=[...allResults].sort((a,b)=>b.profit-a.profit);let c='Length,Mult,LN%,Thang%,Lenh,PF,DD%,TB%,Sharpe\n';for(const r of s)c+=`${r.length},${r.mult},${r.profit.toFixed(4)},${r.winrate.toFixed(2)},${r.trades},${r.pf>50?999:r.pf.toFixed(4)},${r.dd.toFixed(4)},${r.avgTrade.toFixed(4)},${r.sharpe>50?999:r.sharpe.toFixed(4)}\n`;const blob=new Blob([c],{type:'text/csv'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`zlema_${selectedSymbol}_${document.getElementById('timeframe').value}.csv`;a.click();URL.revokeObjectURL(url);}
+
+// ========== BACKGROUND SCAN KEEP-ALIVE ==========
+// Prevents browser throttling when tab loses focus
+// ========== BACKGROUND NOTE ==========
+// Web Worker handles all computation — no throttling when tab loses focus.
+// fetch() calls (data loading) are also not throttled by browsers.
+// No special tricks needed.
+
+let fsResults = [];
+let fsSortKey = 'mcap';
+let fsStopFlag = false;
+let fsRunning = false;
+
+function fslog(m, t=''){const e=document.getElementById('fsLogArea');if(!e)return;e.innerHTML+=`<span${t?` class="${t}"`:''}>` +m+'</span>\n';e.scrollTop=e.scrollHeight;}
+function setFsProg(p,t){document.getElementById('fsProgressFill').style.width=p+'%';document.getElementById('fsProgressPct').textContent=Math.round(p)+'%';if(t)document.getElementById('fsProgressText').textContent=t;}
+
+// Danh sách đen: stablecoin, wrapped token, leveraged token, low-volatility
+const FS_BLACKLIST = new Set([
+  // Stablecoins
+  'USDT','USDC','BUSD','TUSD','USDP','USDD','FDUSD','PYUSD','USDS','GUSD',
+  'DAI','FRAX','LUSD','SUSD','CUSD','CEUR','EURS','EURT','EURC','AGEUR',
+  'XAUT','PAXG','DGX','CACHE',
+  // Wrapped / pegged tokens (ít biến động)
+  'WBTC','WETH','WBNB','HBTC','BTCB','RENBTC','SBTC',
+  'STETH','WSTETH','CBETH','RETH','SETH2','BETH','ANKRETH',
+  // Leveraged / yield tokens (nhiễu backtest)
+  'BTCUP','BTCDOWN','ETHUP','ETHDOWN','BNBUP','BNBDOWN',
+  'ADAUP','ADADOWN','XRPUP','XRPDOWN','LINKUP','LINKDOWN',
+  'DOTUP','DOTDOWN','LTCUP','LTCDOWN','TRXUP','TRXDOWN',
+  'EOSUP','EOSDOWN','XTZUP','XTZDOWN','COMPUP','COMPDOWN',
+  'AAVEUP','AAVEDOWN','SXPUP','SXPDOWN','UNIUP','UNIDOWN',
+  'YFIUP','YFIDOWN','SUSHIUP','SUSHIDOWN','XLMUP','XLMDOWN',
+  // Tokens gần như cố định / không biến động
+  'VAI','XVS','BVND','IDRT','BIDR','BRL','NGN','RUB','TRY','ZAR',
+  // Các token liquidty/index ít biến động
+  'UST','USTC','LUNA2',
+]);
+
+// Tiền tố blacklist (leveraged tokens dạng 1x/2x/3x)
+const FS_PREFIX_BL = /^(1[LlSs]|2[LlSs]|3[LlSs]|BEAR|BULL|UP|DOWN|HALF)/;
+// Hậu tố blacklist
+const FS_SUFFIX_BL = /(UP|DOWN|BEAR|BULL|3L|3S|2L|2S)$/;
+
+function isFsBlacklisted(base){
+  if(FS_BLACKLIST.has(base))return true;
+  if(FS_PREFIX_BL.test(base))return true;
+  if(FS_SUFFIX_BL.test(base))return true;
+  return false;
+}
+
+// ========== FULL SCAN MODE ==========
+let fsCoinMode = 'manual'; // 'manual' or 'all'
+
+function setFsMode(mode){
+  fsCoinMode = mode;
+  const manBtn = document.getElementById('fsModeManualBtn');
+  const allBtn = document.getElementById('fsModeAllBtn');
+  const manArea = document.getElementById('fsModeManualArea');
+  const allArea = document.getElementById('fsModeAllArea');
+  if(mode==='manual'){
+    manBtn.style.background='rgba(0,255,187,.12)'; manBtn.style.borderColor='var(--accent)'; manBtn.style.color='var(--accent)';
+    allBtn.style.background='var(--bg3)'; allBtn.style.borderColor='var(--border)'; allBtn.style.color='var(--text2)';
+    manArea.style.display=''; allArea.style.display='none';
+  } else {
+    allBtn.style.background='rgba(0,255,187,.12)'; allBtn.style.borderColor='var(--accent)'; allBtn.style.color='var(--accent)';
+    manBtn.style.background='var(--bg3)'; manBtn.style.borderColor='var(--border)'; manBtn.style.color='var(--text2)';
+    manArea.style.display='none'; allArea.style.display='';
+    updateFsAllCount();
+  }
+  loadFsCoinList();
+}
+
+function updateFsAllCount(){
+  const quote = 'USDT';
+  const count = binanceSymbols.filter(s=>{
+    if(!s.symbol.endsWith(quote)) return false;
+    const base = s.symbol.slice(0,s.symbol.length-quote.length);
+    return !isFsBlacklisted(base);
+  }).length;
+  const el = document.getElementById('fsAllCoinCount');
+  if(el) el.textContent = count;
+}
+
+function parseManualCoins(txt, quote){
+  const raw = txt.replace(/[\n\r,;|\s]+/g,',').split(',').map(s=>s.trim().toUpperCase()).filter(Boolean);
+  return raw.map(s=>{
+    if(s.endsWith(quote)) return s;
+    if(s.endsWith('USDT') && quote!=='USDT') return null;
+    return s + quote;
+  }).filter(Boolean);
+}
+
+function onManualCoinsChange(){
+  const txt = document.getElementById('fsManualCoins').value;
+  const quote = 'USDT';
+  const coins = parseManualCoins(txt, quote);
+  const el = document.getElementById('fsManualCount');
+  if(el) el.textContent = coins.length ? `✅ ${coins.length} coin được nhận diện: ${coins.slice(0,10).join(', ')}${coins.length>10?'...':''}` : '';
+  loadFsCoinList();
+}
+async function loadFsCoinList(){
+  const quote='USDT';
+  let list;
+  if(fsCoinMode==='manual'){
+    const txt = document.getElementById('fsManualCoins')?.value||'';
+    const manualSymbols = parseManualCoins(txt, quote);
+    list = manualSymbols.map(sym=>({symbol:sym}));
+    if(!list.length){
+      document.getElementById('fsCoinPreview').style.display='none';
+      return [];
+    }
+  } else {
+    // All Binance: sorted by volume (market cap proxy), filtered
+    list = binanceSymbols
+      .filter(s=>{
+        if(!s.symbol.endsWith(quote))return false;
+        const base=s.symbol.slice(0,s.symbol.length-quote.length);
+        return!isFsBlacklisted(base);
+      }); // no slice - all coins, already sorted by volume desc
+  }
+  // Show preview
+  document.getElementById('fsCoinCount').textContent=list.length;
+  document.getElementById('fsCoinPreview').style.display='block';
+  const el=document.getElementById('fsCoinList');
+  const quote2=quote;
+  el.innerHTML=list.map((s,i)=>{
+    const base=s.symbol.endsWith(quote2)?s.symbol.slice(0,s.symbol.length-quote2.length):s.symbol;
+    const rankLabel = fsCoinMode==='all' ? `<span style="font-size:9px;color:var(--text2);margin-left:2px">#${i+1}</span>` : '';
+    return `<span class="fs-coin-tag">${base}${rankLabel}</span>`;
+  }).join('');
+  return list.map((s,i)=>({symbol:s.symbol, mcapRank:i}));
+}
+
+function toggleCoinList(){
+  const w=document.getElementById('fsCoinListWrap');
+  const btn=document.getElementById('btnToggleCoinList');
+  const show=w.style.display==='none';
+  w.style.display=show?'block':'none';
+  btn.textContent=show?'▲ Ẩn':'▼ Hiển thị';
+}
+
+function stopFullScan(){
+  fsStopFlag=true;
+  fslog('⏹ Đang dừng sau coin hiện tại...','warn');
+}
+
+async function startFullScan(){
+  if(fsRunning)return;
+  // Ensure symbols are loaded
+  if(!binanceSymbols.length){
+    fslog('⏳ Đang tải danh sách coin...','info');
+    await loadSymbols();
+  }
+  const coins=await loadFsCoinList();
+  if(!coins.length){fslog('⚠ Không tìm thấy coin nào!','err');return;}
+
+  fsRunning=true;fsStopFlag=false;fsResults=[];
+  const bgNotice=document.getElementById('fsBgNotice');
+  if(bgNotice)bgNotice.style.display='';
+  const btn=document.getElementById('btnFsScan');
+  const stopBtn=document.getElementById('btnFsStop');
+  btn.disabled=true;
+  stopBtn.style.display='';
+  document.getElementById('fsProgressWrap').classList.add('active');
+  document.getElementById('fsLogArea').innerHTML='';
+  document.getElementById('fsResults').style.display='none';
+
+  const tf=document.getElementById('fsTf').value;
+  const target=+document.getElementById('fsCandles').value;
+  const fee=0;
+  const lMin=+document.getElementById('fsLenMin').value;
+  const lMax=+document.getElementById('fsLenMax').value;
+  const lStep=+document.getElementById('fsLenStep').value||5;
+  const mMin=+document.getElementById('fsMultMin').value;
+  const mMax=+document.getElementById('fsMultMax').value;
+  const mStep=+document.getElementById('fsMultStep').value||0.5;
+  const minProfit=0;
+
+  fslog(`🌐 Bắt đầu quét ${coins.length} coin — Binance Spot — ${tf}`, 'info');
+  fslog(`⚙ Length: ${lMin}→${lMax} (step ${lStep}), Mult: ${mMin}→${mMax} (step ${mStep})`, 'info');
+
+  const t0=performance.now();
+  let doneCount=0, errCount=0;
+
+  for(let i=0;i<coins.length;i++){
+    if(fsStopFlag){fslog('⏹ Quét đã dừng bởi người dùng.','warn');break;}
+    const {symbol:sym, mcapRank}=coins[i];
+    setFsProg((i/coins.length)*100, `[${i+1}/${coins.length}] Đang quét ${sym}...`);
+    document.getElementById('fsCounterText').textContent=`✅ ${doneCount} thành công | ❌ ${errCount} lỗi | 📋 Tổng: ${i+1}/${coins.length}`;
+
+    // Update coin tag highlight
+    const tags=document.getElementById('fsCoinList').children;
+    if(tags[i])tags[i].classList.add('selected');
+
+    try{
+      const {results:res,candles:nc}=await runSingleOpt('binance_spot',sym,tf,target,lMin,lMax,lStep,mMin,mMax,mStep,fee,()=>{},()=>{});
+      if(!res.length){errCount++;continue;}
+      // Find best by highest PROFIT (not weighted Sharpe) per user request
+      const valid=res.filter(r=>r.profit>minProfit&&r.trades>=5);
+      valid.sort((a,b)=>b.profit-a.profit);
+      const best=valid[0]||res.sort((a,b)=>b.profit-a.profit)[0];
+      fsResults.push({symbol:sym, mcapRank: mcapRank ?? i, candles:nc,...best});
+      doneCount++;
+      fslog(`✓ [${i+1}/${coins.length}] ${sym}: L=${best.length} M=${best.mult} → LN=${best.profit.toFixed(1)}% | WR=${best.winrate.toFixed(1)}% | Sharpe=${best.sharpe>50?'∞':best.sharpe.toFixed(2)}`,'ok');
+      // Live update table every 3 coins
+      if(doneCount%3===0||i===coins.length-1){fsRenderTable();fsUpdateStats();}
+    }catch(e){
+      errCount++;
+      fslog(`✗ [${i+1}/${coins.length}] ${sym}: ${e.message}`,'err');
+    }
+  }
+
+  const elapsed=((performance.now()-t0)/1000).toFixed(1);
+  setFsProg(100,'Hoàn tất!');
+  document.getElementById('fsCounterText').textContent=`✅ ${doneCount} thành công | ❌ ${errCount} lỗi | ⏱ ${elapsed}s`;
+  fslog(`✓ Hoàn tất trong ${elapsed}s — ${doneCount} coin thành công, ${errCount} lỗi`,'ok');
+  fsRenderTable();fsUpdateStats();
+  document.getElementById('fsResults').style.display='block';
+
+  btn.disabled=false;
+  stopBtn.style.display='none';
+  if(bgNotice)bgNotice.style.display='none';
+  fsRunning=false;
+}
+
+function fsSortBy(k,el){
+  fsSortKey=k;
+  document.querySelectorAll('.fs-sort-btn').forEach(b=>b.classList.remove('active'));
+  if(el)el.classList.add('active');
+  fsRenderTable();
+}
+
+function fsRenderTable(){
+  const q=(document.getElementById('fsSearch')?.value||'').toUpperCase().trim();
+  let data=[...fsResults];
+  if(q)data=data.filter(r=>r.symbol.includes(q));
+  switch(fsSortKey){
+    case'mcap':data.sort((a,b)=>(a.mcapRank??999)-(b.mcapRank??999));break;
+    case'profit':data.sort((a,b)=>b.profit-a.profit);break;
+    case'winrate':data.sort((a,b)=>b.winrate-a.winrate);break;
+    case'pf':data.sort((a,b)=>b.pf-a.pf);break;
+    case'dd':data.sort((a,b)=>a.dd-b.dd);break;
+    default:data.sort((a,b)=>{const sa=a.sharpe*(a.trades>=10?1:.7);const sb=b.sharpe*(b.trades>=10?1:.7);return sb-sa;});
+  }
+  const quote='USDT';
+  document.getElementById('fsRankBody').innerHTML=data.map((r,i)=>{
+    const base=r.symbol.replace(quote,'');
+    const cls=i<3?'fs-top':'';
+    const medal=i===0?'🥇 ':i===1?'🥈 ':i===2?'🥉 ':'';
+    const mcapBadge=(r.mcapRank!=null)?`<span style="font-size:9px;color:var(--text2);margin-left:4px">MC#${r.mcapRank+1}</span>`:'';
+    return`<tr class="${cls}">
+      <td><div class="rank ${i<3?`rank-${i+1}`:''}${i>=3?' ':''}" style="${i>=3?'background:var(--bg3);color:var(--text2)':''}">${i+1}</div></td>
+      <td><strong style="color:var(--text)">${medal}${base}</strong><span style="color:var(--text2);font-size:10px">/${quote}</span>${mcapBadge}</td>
+      <td>${r.length}</td><td>${r.mult}</td>
+      <td class="${r.profit>=0?'positive':'negative'}">${r.profit.toFixed(2)}%</td>
+      <td>${r.winrate.toFixed(1)}%</td>
+      <td>${r.trades}</td>
+      <td>${r.pf>50?'∞':r.pf.toFixed(2)}</td>
+      <td class="negative">${r.dd.toFixed(2)}%</td>
+      <td class="${r.avgTrade>=0?'positive':'negative'}">${r.avgTrade.toFixed(2)}%</td>
+      <td>${r.sharpe>50?'∞':r.sharpe.toFixed(2)}</td>
+      <td>${(r.candles||0).toLocaleString()}</td>
+    </tr>`;
+  }).join('');
+}
+
+function fsUpdateStats(){
+  const profitable=fsResults.filter(r=>r.profit>0);
+  document.getElementById('fsStatProfitable').textContent=profitable.length;
+  document.getElementById('fsStatProfitableSub').textContent=`/ ${fsResults.length} coin (${fsResults.length?((profitable.length/fsResults.length)*100).toFixed(0):0}%)`;
+
+  if(!fsResults.length)return;
+  const bySharpe=[...fsResults].sort((a,b)=>{const sa=a.sharpe*(a.trades>=10?1:.7);const sb=b.sharpe*(b.trades>=10?1:.7);return sb-sa;})[0];
+  document.getElementById('fsStatBestSharpe').textContent=bySharpe.sharpe>50?'∞':bySharpe.sharpe.toFixed(2);
+  document.getElementById('fsStatBestSharpeSub').textContent=`${bySharpe.symbol} — L=${bySharpe.length} M=${bySharpe.mult}`;
+
+  const byProfit=[...fsResults].sort((a,b)=>b.profit-a.profit)[0];
+  document.getElementById('fsStatBestProfit').textContent=byProfit.profit.toFixed(2)+'%';
+  document.getElementById('fsStatBestProfitSub').textContent=`${byProfit.symbol} — L=${byProfit.length} M=${byProfit.mult}`;
+
+  const byWR=[...fsResults].filter(r=>r.trades>=5).sort((a,b)=>b.winrate-a.winrate)[0];
+  if(byWR){document.getElementById('fsStatBestWR').textContent=byWR.winrate.toFixed(1)+'%';document.getElementById('fsStatBestWRSub').textContent=`${byWR.symbol} — ${byWR.trades} lệnh`;}
+
+  document.getElementById('fsStatTotal').textContent=fsResults.length;
+  document.getElementById('fsStatErr').textContent=`hoàn thành`;
+}
+
+function fsCopyCSV(){
+  if(!fsResults.length)return;
+  const quote='USDT';
+  let csv='Symbol,Length,Mult,LN%,Thang%,Lenh,PF,DD%,TB%,Sharpe,Nen\n';
+  for(const r of [...fsResults].sort((a,b)=>b.profit-a.profit))
+    csv+=`${r.symbol},${r.length},${r.mult},${r.profit.toFixed(4)},${r.winrate.toFixed(2)},${r.trades},${r.pf>50?999:r.pf.toFixed(4)},${r.dd.toFixed(4)},${r.avgTrade.toFixed(4)},${r.sharpe>50?999:r.sharpe.toFixed(4)},${r.candles}\n`;
+  const blob=new Blob([csv],{type:'text/csv'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;
+  a.download=`zlt_fullscan_binance_${document.getElementById('fsTf').value}.csv`;
+  a.click();URL.revokeObjectURL(url);
+}
+
+// Pre-load coin list when switching to fullscan tab
+// Also refresh when quote or maxCoins changes
+document.addEventListener('DOMContentLoaded',()=>{
+  setFsMode('manual');
+});
 
 // ========== INIT ==========
 checkServer().then(ok=>{if(ok)loadSymbols();});
